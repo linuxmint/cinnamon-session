@@ -468,6 +468,7 @@ phase_num_to_name (guint phase)
 }
 
 static void start_phase (CsmManager *manager);
+static void cancel_end_session (CsmManager *manager);
 
 static void
 on_shutdown_prepared (CsmSystem *system,
@@ -519,6 +520,20 @@ csm_manager_quit (CsmManager *manager)
         }
 }
 
+static gboolean
+_shutdown_is_blocked (CsmManager *manager)
+{
+        switch (manager->priv->logout_type) {
+        case CSM_MANAGER_LOGOUT_REBOOT:
+        case CSM_MANAGER_LOGOUT_REBOOT_INTERACT:
+        case CSM_MANAGER_LOGOUT_SHUTDOWN:
+        case CSM_MANAGER_LOGOUT_SHUTDOWN_INTERACT:
+                return csm_system_is_shutdown_blocked (manager->priv->system);
+        default:
+                return FALSE;
+        }
+}
+
 static void
 end_phase (CsmManager *manager)
 {
@@ -563,6 +578,13 @@ end_phase (CsmManager *manager)
                 }
                 break;
         case CSM_MANAGER_PHASE_QUERY_END_SESSION:
+                /* The clients have not been asked to exit yet. Once they are, a
+                 * request that logind refuses can no longer be cancelled. */
+                if (_shutdown_is_blocked (manager)) {
+                        g_warning ("Unable to shut down: Shutdown is blocked by a system inhibitor");
+                        cancel_end_session (manager);
+                        start_next_phase = FALSE;
+                }
                 break;
         case CSM_MANAGER_PHASE_END_SESSION:
                 maybe_play_logout_sound (manager);

@@ -416,6 +416,75 @@ csm_systemd_can_stop (CsmSystem *system)
 }
 
 static gboolean
+csm_systemd_is_shutdown_blocked (CsmSystem *system)
+{
+        CsmSystemd *manager = CSM_SYSTEMD (system);
+        GVariant *res;
+        GVariant *block_weak;
+        GVariantIter *iter;
+        const gchar *what;
+        const gchar *who;
+        const gchar *why;
+        const gchar *mode;
+        guint32 uid;
+        guint32 pid;
+        gchar **actions;
+        gboolean has_block_weak;
+        gboolean blocked = FALSE;
+
+        res = g_dbus_proxy_call_sync (manager->priv->sd_proxy,
+                                      "ListInhibitors",
+                                      NULL,
+                                      0,
+                                      G_MAXINT,
+                                      NULL,
+                                      NULL);
+        if (!res) {
+                g_warning ("Calling ListInhibitors failed. Check that logind is "
+                           "properly installed and pam_systemd is getting used at login.");
+                return FALSE;
+        }
+
+        /* Since 257, logind obeys "block" even for the user holding it;
+         * older versions don't know "block-weak" nor this property. */
+        block_weak = g_dbus_proxy_get_cached_property (manager->priv->sd_proxy, "BlockWeakInhibited");
+        has_block_weak = block_weak != NULL;
+        g_clear_pointer (&block_weak, g_variant_unref);
+
+        g_variant_get (res, "(a(ssssuu))", &iter);
+
+        while (g_variant_iter_loop (iter, "(&s&s&s&suu)", &what, &who, &why, &mode, &uid, &pid)) {
+                /* Our own inhibitor is dropped before the shutdown is requested */
+                if (pid == (guint32) getpid ()) {
+                        continue;
+                }
+
+                /* A "delay" inhibitor only postpones the shutdown */
+                if (g_strcmp0 (mode, "block") != 0 && g_strcmp0 (mode, "block-weak") != 0) {
+                        continue;
+                }
+
+                if (uid == (guint32) getuid ()) {
+                        if (!has_block_weak || g_strcmp0 (mode, "block-weak") == 0) {
+                                continue;
+                        }
+                }
+
+                actions = g_strsplit (what, ":", -1);
+                if (g_strv_contains ((const gchar * const *) actions, "shutdown")) {
+                        g_warning ("Shutdown is blocked by %s: %s", who, why);
+                        blocked = TRUE;
+                }
+                g_strfreev (actions);
+        }
+
+        g_variant_iter_free (iter);
+        g_variant_unref (res);
+
+        return blocked;
+}
+
+static gboolean
 csm_systemd_is_login_session (CsmSystem *system)
 {
         CsmSystemd *manager = CSM_SYSTEMD (system);
@@ -863,6 +932,7 @@ csm_systemd_system_init (CsmSystemInterface *iface)
         iface->can_hybrid_sleep = csm_systemd_can_hybrid_sleep;
         iface->can_suspend = csm_systemd_can_suspend;
         iface->can_suspend_then_hibernate = csm_systemd_can_suspend_then_hibernate;
+        iface->is_shutdown_blocked = csm_systemd_is_shutdown_blocked;
         iface->can_hibernate = csm_systemd_can_hibernate;
         iface->attempt_stop = csm_systemd_attempt_stop;
         iface->attempt_restart = csm_systemd_attempt_restart;
