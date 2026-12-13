@@ -1,4 +1,4 @@
-if enable_systemd
+if systemduserunitdir != ''
 install_data(
   [
     'cinnamon-session.target',
