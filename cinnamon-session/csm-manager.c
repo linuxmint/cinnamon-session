@@ -4526,3 +4526,39 @@ csm_manager_get_autosave_enabled (CsmManager *manager)
     return g_settings_get_boolean (manager->priv->settings,
                                    KEY_AUTOSAVE);
 }
+
+void
+csm_manager_stop_window_manager (CsmManager *manager,
+                                 gint64      timeout)
+{
+    gint64 deadline = g_get_monotonic_time () + timeout;
+    CsmApp *app;
+
+    g_return_if_fail (CSM_IS_MANAGER (manager));
+
+    /* No greeter follows a reboot or shutdown, and we would only be holding
+     * up logind. */
+    if (manager->priv->logout_type != CSM_MANAGER_LOGOUT_LOGOUT &&
+        manager->priv->logout_type != CSM_MANAGER_LOGOUT_NONE)
+        return;
+
+    app = (CsmApp *) csm_store_find (manager->priv->apps,
+                                     (CsmStoreFunc) _find_app_provides,
+                                     (char *) "windowmanager");
+
+    if (app == NULL || !csm_app_is_running (app))
+        return;
+
+    /* Nothing dispatched below may restart apps or advance the startup. */
+    manager->priv->phase = CSM_MANAGER_PHASE_EXIT;
+
+    csm_app_stop (app, NULL);
+
+    while (csm_app_is_running (app) && g_get_monotonic_time () < deadline) {
+        if (!g_main_context_iteration (NULL, FALSE))
+            g_usleep (10 * G_TIME_SPAN_MILLISECOND);
+    }
+
+    if (csm_app_is_running (app))
+        g_warning ("The compositor did not exit in time, leaving it behind");
+}

@@ -155,6 +155,8 @@ gboolean            csm_manager_logout                         (CsmManager *mana
 gboolean            csm_manager_get_app_is_blacklisted         (CsmManager     *manager,
                                                                 const gchar    *name);
 gboolean            csm_manager_get_autosave_enabled           (CsmManager     *manager);
+void                csm_manager_stop_window_manager            (CsmManager     *manager,
+                                                                gint64          timeout);
 
 G_END_DECLS
 

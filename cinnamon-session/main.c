@@ -43,6 +43,7 @@
 #include "csm-system.h"
 
 #define CSM_DBUS_NAME "org.gnome.SessionManager"
+#define COMPOSITOR_EXIT_TIMEOUT (3 * G_TIME_SPAN_SECOND)
 
 static gboolean failsafe = FALSE;
 static gboolean show_version = FALSE;
@@ -460,6 +461,12 @@ main (int argc, char **argv)
         name_owner_id = acquire_name ();
 
         csm_main ();
+
+        /* The display manager starts the greeter as soon as we exit. The
+         * compositor hands its VT back to logind as it shuts down, so it has
+         * to be gone first or the greeter's VT switch can be lost. */
+        if (manager != NULL && csm_util_is_wayland_session ())
+                csm_manager_stop_window_manager (manager, COMPOSITOR_EXIT_TIMEOUT);
 
         if (manager != NULL) {
                 g_debug ("Unreffing manager");
