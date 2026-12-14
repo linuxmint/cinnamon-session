@@ -51,6 +51,7 @@ struct _CsmSystemInterface
         gboolean (* can_suspend)      (CsmSystem *system);
         gboolean (* can_hibernate)    (CsmSystem *system);
         gboolean (* can_suspend_then_hibernate) (CsmSystem *system);
+        gboolean (* is_shutdown_blocked) (CsmSystem *system);
         void     (* attempt_stop)     (CsmSystem *system);
         void     (* attempt_restart)  (CsmSystem *system);
         void     (* hybrid_sleep)     (CsmSystem *system);
@@ -86,6 +87,8 @@ gboolean   csm_system_can_suspend      (CsmSystem *system);
 gboolean   csm_system_can_hibernate    (CsmSystem *system);
 
 gboolean   csm_system_can_suspend_then_hibernate (CsmSystem *system);
+
+gboolean   csm_system_is_shutdown_blocked (CsmSystem *system);
 
 void       csm_system_attempt_stop     (CsmSystem *system);
 

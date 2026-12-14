@@ -649,6 +649,13 @@ csm_consolekit_can_suspend_then_hibernate (CsmSystem *system)
         return FALSE;
 }
 
+static gboolean
+csm_consolekit_is_shutdown_blocked (CsmSystem *system)
+{
+        /* Only logind inhibitors are checked */
+        return FALSE;
+}
+
 static void
 suspend_done (GObject      *source,
               GAsyncResult *result,
@@ -861,6 +868,7 @@ csm_consolekit_system_init (CsmSystemInterface *iface)
         iface->can_suspend = csm_consolekit_can_suspend;
         iface->can_hibernate = csm_consolekit_can_hibernate;
         iface->can_suspend_then_hibernate = csm_consolekit_can_suspend_then_hibernate;
+        iface->is_shutdown_blocked = csm_consolekit_is_shutdown_blocked;
         iface->attempt_stop = csm_consolekit_attempt_stop;
         iface->attempt_restart = csm_consolekit_attempt_restart;
         iface->hybrid_sleep = csm_consolekit_hybrid_sleep;

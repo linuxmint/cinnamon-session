@@ -94,6 +94,12 @@ csm_system_can_suspend_then_hibernate (CsmSystem *system)
         return CSM_SYSTEM_GET_IFACE (system)->can_suspend_then_hibernate (system);
 }
 
+gboolean
+csm_system_is_shutdown_blocked (CsmSystem *system)
+{
+        return CSM_SYSTEM_GET_IFACE (system)->is_shutdown_blocked (system);
+}
+
 void
 csm_system_attempt_stop (CsmSystem *system)
 {
