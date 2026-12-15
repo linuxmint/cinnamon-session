@@ -58,29 +58,22 @@ else
 endif
 conf.set('HAVE_LOGIND', logind.found())
 
-systemd_opt = get_option('systemd')
-systemd_dep = dependency('systemd', required: systemd_opt)
-if systemd_dep.found()
-  systemduserunitdir = systemd_dep.get_variable(
-    pkgconfig: 'systemduserunitdir',
-    default_value: join_paths(get_option('prefix'), 'lib', 'systemd', 'user')
-  )
-  enable_systemd = true
-else
-  enable_systemd = false
-  systemduserunitdir = join_paths(get_option('prefix'), 'lib', 'systemd', 'user')
-endif
-
-message('Systemd integration: ' + (enable_systemd ? 'enabled' : 'disabled'))
-message('Systemd user unit dir: ' + systemduserunitdir)
-
-
 if gio_unix.found() and libelogind.found()
   elogind = declare_dependency(dependencies: [ gio_unix, libelogind ])
 else
   elogind = dependency('', required: false)
 endif
 conf.set('HAVE_ELOGIND', elogind.found())
+
+systemd = dependency('systemd', version: '>= 242', required: get_option('systemd'))
+if systemd.found()
+  systemduserunitdir = systemd.get_variable(
+    pkgconfig: 'systemduserunitdir',
+    pkgconfig_define: ['prefix', get_option('prefix')]
+  )
+else
+  systemduserunitdir = get_option('systemduserunitdir')
+endif
 
 
 xtest   = dependency('xtst',    required: false)
@@ -184,6 +177,7 @@ message('\n'.join([
 '        sysconfdir:               @0@'.format(get_option('sysconfdir')),
 '        localstatedir:            @0@'.format(get_option('localstatedir')),
 '        datadir:                  @0@'.format(get_option('datadir')),
+'        systemduserunitdir:       @0@'.format(systemduserunitdir),
 '        source code location:     @0@'.format(meson.project_source_root()),
 '        compiler:                 @0@'.format(cc.get_id()),
 '        cflags:                   @0@'.format(project_cflags),
